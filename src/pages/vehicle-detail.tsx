@@ -39,6 +39,7 @@ import {
 import { formatBytes } from '@/lib/image'
 import {
   countBelongings,
+  customsDutyLabel,
   formatDate,
   formatMileage,
   formatNaira,
@@ -107,7 +108,7 @@ export default function VehicleDetailPage() {
 
   return (
     <div className="page-enter space-y-5">
-      <BackLink />
+      <BackLink ceo={vehicle.ceo_only} />
 
       {/* Hero */}
       <header className="glass-hero rounded-[2rem] p-6 sm:p-8">
@@ -121,11 +122,11 @@ export default function VehicleDetailPage() {
                 <Badge variant="muted">{vehicle.body_type}</Badge>
               ) : null}
               <Link
-                to={`/brands/${brand.slug}`}
+                to={vehicle.ceo_only ? `/ceo?brand=${brand.slug}` : `/brands/${brand.slug}`}
                 className="inline-flex items-center gap-2 rounded-full border border-white/45 bg-white/40 py-0.5 pl-0.5 pr-3 text-xs font-medium transition-colors hover:bg-white/60"
               >
                 <BrandLogo brand={brand} className="size-6" />
-                Every {brand.name} on record
+                {vehicle.ceo_only ? `CEO's ${brand.name}s` : `Every ${brand.name} on record`}
               </Link>
             </div>
             <h1 className="mt-3 text-4xl tracking-tight text-display sm:text-5xl">
@@ -232,6 +233,7 @@ export default function VehicleDetailPage() {
                 value={vehicle.registration ? REGISTRATION_LABEL[vehicle.registration] : '—'}
               />
               <Spec label="Interior" value={vehicle.interior ?? '—'} />
+              <Spec label="Customs duty" value={customsDutyLabel(vehicle)} />
               <Spec label="VIN" value={vehicle.vin ?? '—'} mono className="col-span-2" />
               <Spec
                 label="Keys held"
@@ -391,14 +393,14 @@ export default function VehicleDetailPage() {
   )
 }
 
-function BackLink() {
+function BackLink({ ceo = false }: { ceo?: boolean }) {
   return (
     <Link
-      to="/vehicles"
+      to={ceo ? '/ceo' : '/vehicles'}
       className="inline-flex items-center gap-2 rounded-full border border-white/40 bg-white/30 px-4 py-2 text-sm font-medium transition-colors hover:bg-white/50"
     >
       <ArrowLeft className="size-4" />
-      All vehicles
+      {ceo ? 'CEO page' : 'All vehicles'}
     </Link>
   )
 }

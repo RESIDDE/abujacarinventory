@@ -123,6 +123,16 @@ export function initialsOf(name: string) {
   )
 }
 
+/** "Paid · ₦1,200,000", "Not paid", or "Not recorded". */
+export function customsDutyLabel(v: {
+  customs_duty_paid: boolean | null
+  customs_duty_amount: number | null
+}) {
+  const status =
+    v.customs_duty_paid === null ? 'Not recorded' : v.customs_duty_paid ? 'Paid' : 'Not paid'
+  return v.customs_duty_amount !== null ? `${status} · ${formatNaira(v.customs_duty_amount)}` : status
+}
+
 /** "84,000 mi" — the unit matters when the lot is full of imports. */
 export function formatMileage(
   value: number | null | undefined,

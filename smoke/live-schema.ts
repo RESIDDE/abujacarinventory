@@ -41,8 +41,9 @@ await check('vehicle events', () =>
 await check('brand movement log (events filtered by make)', () =>
   supabase
     .from('vi_vehicle_events')
-    .select('*, vi_vehicles!inner(make)')
+    .select('*, vi_vehicles!inner(make, ceo_only)')
     .in('vi_vehicles.make', ['Toyota', 'Mercedes-Benz', 'Land Rover'])
+    .eq('vi_vehicles.ceo_only', false)
     .order('occurred_at', { ascending: false })
     .limit(1),
 )
@@ -62,7 +63,7 @@ await check('every vehicle column the client reads', () =>
       'id,owner_id,make,model,body_type,year,vin,color,plate_number,keys_count,' +
         'condition,mileage,mileage_unit,registration,interior,belongings,photos,price,' +
         'status,intake_date,released_date,sold_date,sale_price,buyer_name,buyer_id,' +
-        'notes,created_at,updated_at',
+        'notes,created_at,updated_at,ceo_only,customs_duty_paid,customs_duty_amount',
     )
     .limit(1),
 )

@@ -26,8 +26,9 @@ export function useBrandEvents(spellings: string[]) {
     queryFn: async (): Promise<VehicleEvent[]> => {
       const { data, error } = await supabase
         .from('vi_vehicle_events')
-        .select('*, vi_vehicles!inner(make)')
+        .select('*, vi_vehicles!inner(make, ceo_only)')
         .in('vi_vehicles.make', makes)
+        .eq('vi_vehicles.ceo_only', false)
         .order('occurred_at', { ascending: false })
         .limit(BRAND_EVENT_LIMIT)
       if (error) throw error

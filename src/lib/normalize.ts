@@ -47,7 +47,18 @@ export function normalizePhotos(raw: unknown): VehiclePhoto[] {
 }
 
 export function normalizeVehicle(row: Record<string, unknown>): VehicleWithOwner {
-  const { owner, buyer, belongings, photos, price, sale_price, mileage, ...rest } =
+  const {
+    owner,
+    buyer,
+    belongings,
+    photos,
+    price,
+    sale_price,
+    mileage,
+    customs_duty_amount,
+    ceo_only,
+    ...rest
+  } =
     row as unknown as Vehicle & {
       owner?: Owner | Owner[] | null
       buyer?: Owner | Owner[] | null
@@ -57,8 +68,14 @@ export function normalizeVehicle(row: Record<string, unknown>): VehicleWithOwner
     value === null || value === undefined ? null : Number(value)
 
   return {
-    ...(rest as Omit<Vehicle, 'belongings' | 'photos' | 'price' | 'sale_price' | 'mileage'>),
+    ...(rest as Omit<
+      Vehicle,
+      'belongings' | 'photos' | 'price' | 'sale_price' | 'mileage' | 'customs_duty_amount' | 'ceo_only'
+    >),
     mileage: num(mileage),
+    customs_duty_amount: num(customs_duty_amount),
+    ceo_only: ceo_only === true,
+    customs_duty_paid: rest.customs_duty_paid ?? null,
     sale_price: num(sale_price),
     belongings: normalizeBelongings(belongings),
     photos: normalizePhotos(photos),

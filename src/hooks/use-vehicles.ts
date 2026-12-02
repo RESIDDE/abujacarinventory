@@ -20,7 +20,7 @@ export const vehicleKeys = {
 
 // Both owner_id and buyer_id point at vi_owners, so the embed MUST name which
 // foreign key it means — PostgREST refuses to guess and returns a 300.
-const SELECT_WITH_OWNER =
+export const SELECT_WITH_OWNER =
   '*, owner:vi_owners!owner_id(*), buyer:vi_owners!buyer_id(*)'
 
 export interface VehicleInput {
@@ -41,6 +41,10 @@ export interface VehicleInput {
   price?: number | null
   intake_date: string
   notes?: string | null
+  customs_duty_paid?: boolean | null
+  customs_duty_amount?: number | null
+  /** File under the CEO page instead of the main list. */
+  ceo_only?: boolean
 }
 
 /** Either attach to an existing owner, or create one and attach to that. */
@@ -80,6 +84,11 @@ function cleanVehicleInput(input: VehicleInput) {
     price: input.price ?? null,
     intake_date: input.intake_date,
     notes: trim(input.notes),
+    customs_duty_paid: input.customs_duty_paid ?? null,
+    customs_duty_amount:
+      input.customs_duty_amount === null || input.customs_duty_amount === undefined
+        ? null
+        : Math.max(0, input.customs_duty_amount),
   }
 }
 
@@ -100,9 +109,12 @@ export function useVehicles() {
   return useQuery({
     queryKey: vehicleKeys.all,
     queryFn: async (): Promise<VehicleWithOwner[]> => {
+      // CEO vehicles never appear here, even with the CEO page unlocked: they
+      // live on that page alone.
       const { data, error } = await supabase
         .from('vi_vehicles')
         .select(SELECT_WITH_OWNER)
+        .eq('ceo_only', false)
         .order('created_at', { ascending: false })
       if (error) throw error
       return ((data ?? []) as Record<string, unknown>[]).map(normalizeVehicle)
@@ -127,7 +139,9 @@ export function useVehicle(id: string | undefined) {
 }
 
 export interface CreateVehicleResult {
-  vehicle: VehicleWithOwner
+  vehicleId: string
+  /** Null for a CEO vehicle checked in while the CEO page is locked. */
+  vehicle: VehicleWithOwner | null
   /** Set when the vehicle saved but its pictures did not. */
   photoError?: unknown | null
   /**
@@ -167,6 +181,10 @@ export function useCreateVehicle() {
         createdOwnerId = ownerId
       } else {
         ownerId = ownerSelection.ownerId
+      }
+
+      if (vehicle.ceo_only) {
+        return createCeoVehicle({ ...cleanVehicleInput(vehicle), owner_id: ownerId }, photos, createdOwnerId)
       }
 
       const { data: inserted, error: vehicleError } = await supabase
@@ -221,16 +239,74 @@ export function useCreateVehicle() {
 
       // The vehicle is already saved at this point, so this is reported back
       // instead of thrown: re-submitting would create a second record.
-      return { vehicle: vehicleRow, openingEventError: eventError ?? null, photoError }
+      return {
+        vehicleId: vehicleRow.id,
+        vehicle: vehicleRow,
+        openingEventError: eventError ?? null,
+        photoError,
+      }
     },
-    onSuccess: ({ vehicle }) => {
+    onSuccess: ({ vehicleId }) => {
       void queryClient.invalidateQueries({ queryKey: vehicleKeys.all })
       void queryClient.invalidateQueries({ queryKey: ['owners'] })
       void queryClient.invalidateQueries({ queryKey: ['owner-vehicle-counts'] })
-      void queryClient.invalidateQueries({ queryKey: ['vehicle-events', vehicle.id] })
+      void queryClient.invalidateQueries({ queryKey: ['vehicle-events', vehicleId] })
       void queryClient.invalidateQueries({ queryKey: brandEventKeys.all })
     },
   })
+}
+
+/**
+ * A CEO vehicle goes in through vi_create_ceo_vehicle, which works whether or
+ * not the CEO page is unlocked. A plain insert could not: with the page
+ * locked, the new row is invisible to its own author, so the insert could
+ * neither return it nor attach pictures or history to it afterwards.
+ *
+ * So the id is chosen here, the pictures go up under it first, and the row
+ * and its opening history entry are written together in one call.
+ */
+async function createCeoVehicle(
+  row: ReturnType<typeof cleanVehicleInput> & { owner_id: string },
+  photos: PreparedPhoto[],
+  createdOwnerId: string | null,
+): Promise<CreateVehicleResult> {
+  const id = crypto.randomUUID()
+
+  let stored: VehiclePhoto[] = []
+  let photoError: unknown = null
+  if (photos.length > 0) {
+    try {
+      stored = await uploadVehiclePhotos(id, photos)
+    } catch (error) {
+      // The record matters more than the pictures: carry on without them.
+      photoError = error
+    }
+  }
+
+  const { error } = await supabase.rpc('vi_create_ceo_vehicle', {
+    p_vehicle: { ...row, id, photos: stored },
+    p_opened_at: intakeTimestamp(row.intake_date),
+  })
+
+  if (error) {
+    await discardVehiclePhotos(stored.map((photo) => photo.path))
+    if (createdOwnerId) await supabase.from('vi_owners').delete().eq('id', createdOwnerId)
+    throw error
+  }
+
+  // Readable only if this device has the CEO page unlocked.
+  const { data } = await supabase
+    .from('vi_vehicles')
+    .select(SELECT_WITH_OWNER)
+    .eq('id', id)
+    .maybeSingle()
+
+  return {
+    vehicleId: id,
+    vehicle: data ? normalizeVehicle(data as Record<string, unknown>) : null,
+    openingEventError: null,
+    photoError,
+  }
 }
 
 export function useUpdateVehicle() {
@@ -259,6 +335,9 @@ export function useUpdateVehicle() {
           ...cleanVehicleInput(vehicle),
           owner_id: ownerId,
           photos: [...keptPhotos, ...uploaded],
+          // Moving between tabs needs the CEO page unlocked; the database
+          // refuses it otherwise.
+          ...(vehicle.ceo_only === undefined ? {} : { ceo_only: vehicle.ceo_only }),
         })
         .eq('id', id)
         .select(SELECT_WITH_OWNER)

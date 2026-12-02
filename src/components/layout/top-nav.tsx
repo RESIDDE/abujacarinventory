@@ -1,5 +1,6 @@
 import {
   Car,
+  Crown,
   LayoutDashboard,
   LogOut,
   Plus,
@@ -27,6 +28,7 @@ const NAV_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/vehicles', label: 'Vehicles', icon: Car },
   { to: '/owners', label: 'Owners', icon: Users },
+  { to: '/ceo', label: 'CEO', icon: Crown },
 ]
 
 export function TopNav() {
