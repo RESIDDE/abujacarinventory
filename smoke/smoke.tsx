@@ -10,6 +10,9 @@ import { BrandLogo } from '@/components/brands/brand-logo'
 import { BrandRegister } from '@/components/brands/brand-register'
 import { BrandSales } from '@/components/brands/brand-sales'
 import { BrandStrip } from '@/components/brands/brand-strip'
+import { CeoVehicleCard } from '@/components/ceo/ceo-vehicle-card'
+import { withCeoToken, setCeoToken, clearCeoToken } from '@/lib/ceo-session'
+import { customsDutyLabel } from '@/lib/format'
 import { brandFromSlug, groupByBrand, monogramOf, vehicleBrand } from '@/lib/brands'
 import { buildBrandRecord, daysBetween, modelKeyOf } from '@/lib/brand-record'
 import { BrandMark } from '@/components/common/brand-mark'
@@ -108,6 +111,9 @@ const vehicles: VehicleWithOwner[] = [
     sale_price: null,
     buyer_name: null,
     notes: 'Dent on rear bumper.',
+    ceo_only: false,
+    customs_duty_paid: false,
+    customs_duty_amount: 1_800_000,
     created_at: '2026-10-20T10:00:00Z',
     updated_at: '2026-10-20T10:00:00Z',
     owner,
@@ -140,6 +146,9 @@ const vehicles: VehicleWithOwner[] = [
     buyer_name: 'Chidi Obi',
     buyer_id: 'o1',
     notes: null,
+    ceo_only: true,
+    customs_duty_paid: null,
+    customs_duty_amount: null,
     created_at: '2026-10-01T10:00:00Z',
     updated_at: '2026-10-15T10:00:00Z',
     owner: null,
@@ -809,6 +818,10 @@ const brandHtml = renderToString(
         brandName="Lexus"
       />
       <BrandActivity events={events} vehicles={new Map(vehicles.map((v) => [v.id, v]))} />
+      <BrandStrip groups={groupByBrand(vehicles)} hrefFor={(slug) => `/ceo?brand=${slug}`} activeSlug="lexus" />
+      {vehicles.map((v) => (
+        <CeoVehicleCard key={`ceo-${v.id}`} vehicle={v} photoUrls={{}} today={today} onEdit={noop} onMove={noop} onSell={noop} />
+      ))}
     </MemoryRouter>
   </QueryClientProvider>,
 ).replace(/<!--\s*-->/g, '')
@@ -833,7 +846,29 @@ checks.push(
   ['name-only buyers are listed once', brandHtml.split('Chidi Obi').length === 2],
   ['activity names the vehicle', brandHtml.includes('2016 Toyota Corolla')],
   ['activity credits the staff', brandHtml.includes('to Amaka Okonkwo · by Bayo')],
+  ['CEO tiles link within the CEO page', brandHtml.includes('href="/ceo?brand=lexus"')],
+  ['CEO strip marks the open brand', brandHtml.includes('aria-current="page"')],
+  ['CEO card says duty is unpaid, with the amount', brandHtml.includes('Not paid · ₦1,800,000')],
+  ['CEO card says when duty was not recorded', brandHtml.includes('Not recorded')],
+  ['CEO card lists what it arrived with', brandHtml.includes('Spare tyre ×1')],
+  ['CEO card opens the full record', brandHtml.includes('Full record')],
+  ['vehicle card shows the duty', html.includes('Duty not paid')],
 )
+
+// The unlock token rides on database requests only.
+const seen: string[] = []
+const spy = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  seen.push(new Headers(init?.headers).get('x-ceo-token') ?? 'none')
+  return new Response('{}')
+}) as typeof fetch
+const tokenFetch = withCeoToken(spy)
+await tokenFetch('https://x.supabase.co/rest/v1/vi_vehicles')
+setCeoToken('abc123')
+await tokenFetch('https://x.supabase.co/rest/v1/vi_vehicles', { headers: { apikey: 'k' } })
+await tokenFetch('https://x.supabase.co/storage/v1/object/sign/vehicle-photos')
+clearCeoToken()
+await tokenFetch('https://x.supabase.co/rest/v1/vi_vehicles')
+
 
 units.push(
   ['"Benz" is a Mercedes-Benz', vehicleBrand('Benz').slug, 'mercedes-benz'],
@@ -871,6 +906,15 @@ units.push(
   ['and keep both purchases', namedOnly.namedBuyers[0].bought.length, 2],
   ['days between dates', daysBetween('2026-10-01', '2026-10-15'), 14],
   ['days backwards is not a number', daysBetween('2026-10-15', '2026-10-01'), null],
+  ['no token, no header', seen[0], 'none'],
+  ['an unlocked tab sends its token to the database', seen[1], 'abc123'],
+  ['but not to storage', seen[2], 'none'],
+  ['locking stops sending it', seen[3], 'none'],
+  ['duty paid with an amount', customsDutyLabel({ customs_duty_paid: true, customs_duty_amount: 500_000 }), 'Paid · ₦500,000'],
+  ['duty not recorded', customsDutyLabel({ customs_duty_paid: null, customs_duty_amount: null }), 'Not recorded'],
+  ['ceo_only survives normalising', normalizeVehicle({ ...vehicles[1], owner: null, buyer: null } as unknown as Record<string, unknown>).ceo_only, true],
+  ['a missing ceo_only means the main list', normalizeVehicle({ ...vehicles[0], ceo_only: undefined } as unknown as Record<string, unknown>).ceo_only, false],
+  ['duty amount from a numeric string', normalizeVehicle({ ...vehicles[0], customs_duty_amount: '1800000.00' } as unknown as Record<string, unknown>).customs_duty_amount, 1_800_000],
 )
 
 let failed = 0

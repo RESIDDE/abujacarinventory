@@ -46,6 +46,9 @@ export function describeDbError(error: unknown, fallback = 'Something went wrong
     return 'That vehicle could not be found. It may have been deleted.'
   }
 
+  // The CEO page's own refusals say exactly what to do; pass them through.
+  if (/\bCEO\b/.test(message)) return message
+
   if (err.code === '42501' || /row-level security/i.test(message)) {
     // Usually means the signed-in account is not on the vi_staff allowlist —
     // which is exactly what should happen to an account from another app

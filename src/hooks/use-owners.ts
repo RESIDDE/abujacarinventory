@@ -52,7 +52,10 @@ export function useOwnerVehicleCounts() {
   return useQuery({
     queryKey: ownerKeys.counts,
     queryFn: async (): Promise<Record<string, number>> => {
-      const { data, error } = await supabase.from('vi_vehicles').select('owner_id')
+      const { data, error } = await supabase
+        .from('vi_vehicles')
+        .select('owner_id')
+        .eq('ceo_only', false)
       if (error) throw error
       const counts: Record<string, number> = {}
       for (const row of (data ?? []) as { owner_id: string }[]) {

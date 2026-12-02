@@ -1,6 +1,7 @@
 import * as React from 'react'
 import type { Session, User } from '@supabase/supabase-js'
 
+import { clearCeoToken, getCeoToken } from '@/lib/ceo-session'
 import { supabase } from '@/lib/supabase'
 
 interface AuthState {
@@ -60,6 +61,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   const signOut = React.useCallback(async () => {
+    // Lock the CEO page on the server too, not just forget the token here.
+    if (getCeoToken()) await supabase.rpc('vi_ceo_lock').then(() => undefined, () => undefined)
+    clearCeoToken()
     await supabase.auth.signOut()
     setState({ user: null, session: null, isLoading: false })
   }, [])

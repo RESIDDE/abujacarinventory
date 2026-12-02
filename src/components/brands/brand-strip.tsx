@@ -10,7 +10,15 @@ import { cn } from '@/lib/utils'
 interface BrandStripProps {
   groups: BrandGroup[]
   isLoading?: boolean
+  /** Where a tile leads. The brand record page, unless the CEO page says otherwise. */
+  hrefFor?: (slug: string) => string
+  /** The brand currently open, drawn as selected. */
+  activeSlug?: string | null
+  /** Overrides the line under the heading. */
+  description?: string
 }
+
+const brandRecordHref = (slug: string) => `/brands/${slug}`
 
 /**
  * Every make on record as a logo tile, each opening that brand's full record.
@@ -19,7 +27,13 @@ interface BrandStripProps {
  * opened, so a yard with thirty makes does not push the vehicles off screen;
  * the toggle only appears once the brands actually overflow those two rows.
  */
-export function BrandStrip({ groups, isLoading }: BrandStripProps) {
+export function BrandStrip({
+  groups,
+  isLoading,
+  hrefFor = brandRecordHref,
+  activeSlug = null,
+  description,
+}: BrandStripProps) {
   const listRef = React.useRef<HTMLUListElement>(null)
   const [expanded, setExpanded] = React.useState(false)
   const [overflows, setOverflows] = React.useState(false)
@@ -54,8 +68,8 @@ export function BrandStrip({ groups, isLoading }: BrandStripProps) {
             Brands
           </h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            {groups.length} make{groups.length === 1 ? '' : 's'} on record. Open one for its
-            full history.
+            {description ??
+              `${groups.length} make${groups.length === 1 ? '' : 's'} on record. Open one for its full history.`}
           </p>
         </div>
         {overflows || expanded ? (
@@ -90,9 +104,13 @@ export function BrandStrip({ groups, isLoading }: BrandStripProps) {
         {groups.map(({ brand, total, inStock }) => (
           <li key={brand.slug} className="w-[6.5rem] shrink-0 snap-start sm:w-auto">
             <Link
-              to={`/brands/${brand.slug}`}
+              to={hrefFor(brand.slug)}
+              aria-current={activeSlug === brand.slug ? 'page' : undefined}
               aria-label={`${brand.name}: ${total} vehicle${total === 1 ? '' : 's'} on record, ${inStock} in stock`}
-              className="glass-tile-solid relative flex h-[7.25rem] flex-col items-center justify-center gap-1.5 rounded-[1.35rem] px-2 text-center transition-colors hover:bg-white/75 active:bg-white/80 sm:h-full"
+              className={cn(
+                'glass-tile-solid relative flex h-[7.25rem] flex-col items-center justify-center gap-1.5 rounded-[1.35rem] px-2 text-center transition-colors hover:bg-white/75 active:bg-white/80 sm:h-full',
+                activeSlug === brand.slug && 'bg-white/90 ring-2 ring-[hsl(69_80%_45%)]',
+              )}
             >
               <span className="absolute right-2 top-2 min-w-6 rounded-full border border-white/50 bg-white/60 px-1.5 text-center text-[0.65rem] font-semibold tabular-nums">
                 {total}

@@ -14,6 +14,7 @@ import {
 import { toast } from 'sonner'
 
 import { ErrorState } from '@/components/common/error-state'
+import { CeoPasswordSection } from '@/components/settings/ceo-password-section'
 import { Field } from '@/components/common/field'
 import {
   AlertDialog,
@@ -162,6 +163,8 @@ export default function SettingsPage() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
+          <CeoPasswordSection />
+
           <Section
             title="Staff members"
             description="These names fill the dropdown when a vehicle is released or checked back in."

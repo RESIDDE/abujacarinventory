@@ -79,6 +79,11 @@ export interface Vehicle {
   /** Customer record of the buyer, in vi_owners. Null if only a name was taken. */
   buyer_id: string | null
   notes: string | null
+  /** Filed under the password-protected CEO page, hidden everywhere else. */
+  ceo_only: boolean
+  /** True paid, false not paid, null not recorded. */
+  customs_duty_paid: boolean | null
+  customs_duty_amount: number | null
   created_at: string
   updated_at: string
 }

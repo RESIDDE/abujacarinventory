@@ -100,7 +100,10 @@ export function VehicleCard({
         </Badge>
       </header>
 
-      {vehicle.condition || vehicle.mileage !== null || vehicle.registration ? (
+      {vehicle.condition ||
+      vehicle.mileage !== null ||
+      vehicle.registration ||
+      vehicle.customs_duty_paid !== null ? (
         <div className="flex flex-wrap gap-1.5">
           {vehicle.condition ? (
             <Badge variant="muted" className="px-2 py-0.5 text-[0.65rem]">
@@ -116,6 +119,11 @@ export function VehicleCard({
           {vehicle.registration ? (
             <Badge variant="muted" className="px-2 py-0.5 text-[0.65rem]">
               {REGISTRATION_SHORT[vehicle.registration]}
+            </Badge>
+          ) : null}
+          {vehicle.customs_duty_paid !== null ? (
+            <Badge variant="muted" className="px-2 py-0.5 text-[0.65rem]">
+              {vehicle.customs_duty_paid ? 'Duty paid' : 'Duty not paid'}
             </Badge>
           ) : null}
         </div>

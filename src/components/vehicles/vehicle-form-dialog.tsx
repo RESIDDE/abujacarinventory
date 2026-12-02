@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Loader2, UserPlus, Users } from 'lucide-react'
+import { Car, Crown, Loader2, UserPlus, Users } from 'lucide-react'
 import { Controller, useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -30,6 +30,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import { useCeoStatus } from '@/hooks/use-ceo'
 import { useCreateOwner, useOwners } from '@/hooks/use-owners'
 import { useCreateVehicle, useUpdateVehicle } from '@/hooks/use-vehicles'
 import type { OwnerSelection, VehicleInput } from '@/hooks/use-vehicles'
@@ -86,6 +87,9 @@ const schema = z
     intakeDate: z.string().min(1, 'Intake date is required'),
     belongings: z.array(belongingSchema),
     notes: z.string(),
+    ceoOnly: z.boolean(),
+    customsDuty: z.enum(['', 'paid', 'unpaid']),
+    customsAmount: z.number().nullable(),
   })
   .superRefine((values, ctx) => {
     if (values.ownerMode === 'existing') {
@@ -192,6 +196,9 @@ function emptyValues(): FormValues {
     intakeDate: toDateInputValue(new Date()),
     belongings: [],
     notes: '',
+    ceoOnly: false,
+    customsDuty: '',
+    customsAmount: null,
   }
 }
 
@@ -217,6 +224,10 @@ function valuesFromVehicle(vehicle: VehicleWithOwner): FormValues {
     intakeDate: vehicle.intake_date.slice(0, 10),
     belongings: vehicle.belongings,
     notes: vehicle.notes ?? '',
+    ceoOnly: vehicle.ceo_only,
+    customsDuty:
+      vehicle.customs_duty_paid === null ? '' : vehicle.customs_duty_paid ? 'paid' : 'unpaid',
+    customsAmount: vehicle.customs_duty_amount,
   }
 }
 
@@ -225,14 +236,18 @@ interface VehicleFormDialogProps {
   onOpenChange: (open: boolean) => void
   /** Present for an edit, absent for a check-in. */
   vehicle?: VehicleWithOwner | null
+  /** Start a check-in filed under the CEO page, as the CEO page's button does. */
+  defaultCeo?: boolean
 }
 
 export function VehicleFormDialog({
   open,
   onOpenChange,
   vehicle,
+  defaultCeo = false,
 }: VehicleFormDialogProps) {
   const isEdit = Boolean(vehicle)
+  const { data: ceoStatus } = useCeoStatus()
   const { data: owners = [], isLoading: ownersLoading } = useOwners()
   const createVehicle = useCreateVehicle()
   const updateVehicle = useUpdateVehicle()
@@ -253,10 +268,10 @@ export function VehicleFormDialog({
   // Reset on every open so a cancelled check-in doesn't leak into the next one.
   React.useEffect(() => {
     if (!open) return
-    form.reset(vehicle ? valuesFromVehicle(vehicle) : emptyValues())
+    form.reset(vehicle ? valuesFromVehicle(vehicle) : { ...emptyValues(), ceoOnly: defaultCeo })
     setNewPhotos([])
     setKeptPhotos(vehicle?.photos ?? [])
-  }, [open, vehicle, form])
+  }, [open, vehicle, form, defaultCeo])
 
   // With nobody on record, "Existing" has nothing to offer — start on "New".
   React.useEffect(() => {
@@ -265,6 +280,10 @@ export function VehicleFormDialog({
   }, [open, isEdit, noOwnersYet, form])
 
   const ownerMode = form.watch('ownerMode')
+  const ceoOnly = form.watch('ceoOnly')
+  // Anyone may file a new car under the CEO page. Moving an existing one in or
+  // out needs the page unlocked, which the database insists on anyway.
+  const canChooseTab = !isEdit || ceoStatus?.unlocked === true
   const ownerPhone1 = form.watch('ownerPhone1')
   const ownerPhone2 = form.watch('ownerPhone2')
   const vinValue = form.watch('vin')
@@ -366,6 +385,9 @@ export function VehicleFormDialog({
       price: values.price,
       intake_date: values.intakeDate,
       notes: values.notes || null,
+      customs_duty_paid: values.customsDuty === '' ? null : values.customsDuty === 'paid',
+      customs_duty_amount: values.customsAmount,
+      ...(canChooseTab ? { ceo_only: values.ceoOnly } : {}),
     }
 
     const newOwner = {
@@ -398,7 +420,7 @@ export function VehicleFormDialog({
           values.ownerMode === 'new'
             ? { mode: 'new', owner: newOwner }
             : { mode: 'existing', ownerId: values.ownerId }
-        const { openingEventError, photoError } = await createVehicle.mutateAsync({
+        const { openingEventError, photoError, vehicle: created } = await createVehicle.mutateAsync({
           vehicle: vehicleInput,
           ownerSelection,
           photos: newPhotos,
@@ -411,6 +433,12 @@ export function VehicleFormDialog({
         if (openingEventError) {
           toast.warning('Vehicle checked in, but its opening history entry failed', {
             description: describeDbError(openingEventError),
+          })
+        } else if (values.ceoOnly) {
+          toast.success('Checked in to the CEO page', {
+            description: created
+              ? 'It will not appear in the main vehicle list.'
+              : 'It will not appear in the vehicle list. The CEO page password is needed to see it.',
           })
         } else {
           toast.success('Vehicle checked in')
@@ -440,6 +468,46 @@ export function VehicleFormDialog({
         </DialogHeader>
 
         <form onSubmit={onSubmit} className="space-y-6" noValidate>
+          {/* ---------------- Which page it belongs on ---------------- */}
+          {canChooseTab ? (
+            <section className="space-y-2">
+              <Label>File under</Label>
+              <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="File under">
+                {(
+                  [
+                    [false, 'Vehicles', 'Shows in the main vehicle list', Car],
+                    [true, 'CEO', 'Only on the password-protected CEO page', Crown],
+                  ] as const
+                ).map(([value, label, description, Icon]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    role="radio"
+                    aria-checked={ceoOnly === value}
+                    onClick={() => form.setValue('ceoOnly', value, { shouldDirty: true })}
+                    className={cn(
+                      'flex items-start gap-3 rounded-2xl border p-3 text-left transition-colors',
+                      ceoOnly === value
+                        ? 'pill-nav-active border-white/80'
+                        : 'border-white/40 bg-white/25 hover:bg-white/45',
+                    )}
+                  >
+                    <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium">{label}</span>
+                      <span className="block text-xs text-muted-foreground">{description}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+              {ceoOnly && !isEdit && !ceoStatus?.unlocked ? (
+                <p className="text-xs text-muted-foreground">
+                  Once saved it disappears from your view until the CEO page is unlocked.
+                </p>
+              ) : null}
+            </section>
+          ) : null}
+
           {/* ---------------- Owner ---------------- */}
           <section className="space-y-3 rounded-2xl border border-white/40 bg-white/25 p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -676,6 +744,37 @@ export function VehicleFormDialog({
 
             <Field label="Interior" htmlFor="interior" hint="Optional">
               <Input id="interior" placeholder="Black leather" {...form.register('interior')} />
+            </Field>
+
+            <Field label="Customs duty">
+              <Controller
+                control={form.control}
+                name="customsDuty"
+                render={({ field }) => (
+                  <Select
+                    value={field.value || undefined}
+                    onValueChange={(value) => field.onChange(value === 'none' ? '' : value)}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Paid or not?" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="paid">Duty paid</SelectItem>
+                      <SelectItem value="unpaid">Duty not paid</SelectItem>
+                      <SelectItem value="none">Not recorded</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+            </Field>
+            <Field label="Duty amount (NGN)" hint="Optional">
+              <Controller
+                control={form.control}
+                name="customsAmount"
+                render={({ field }) => (
+                  <CurrencyInput value={field.value} onChange={field.onChange} placeholder="0" />
+                )}
+              />
             </Field>
 
             <Field
