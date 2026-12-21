@@ -16,6 +16,7 @@ const LoginPage = lazy(() => import('@/pages/login'))
 const DashboardPage = lazy(() => import('@/pages/dashboard'))
 const VehiclesPage = lazy(() => import('@/pages/vehicles'))
 const VehicleDetailPage = lazy(() => import('@/pages/vehicle-detail'))
+const SoldPage = lazy(() => import('@/pages/sold'))
 const BrandPage = lazy(() => import('@/pages/brand'))
 const CeoPage = lazy(() => import('@/pages/ceo'))
 const OwnersPage = lazy(() => import('@/pages/owners'))
@@ -51,6 +52,7 @@ export default function App() {
                   <Route path="/dashboard" element={<DashboardPage />} />
                   <Route path="/vehicles" element={<VehiclesPage />} />
                   <Route path="/vehicles/:id" element={<VehicleDetailPage />} />
+                  <Route path="/sold" element={<SoldPage />} />
                   <Route path="/brands/:slug" element={<BrandPage />} />
                   <Route path="/ceo" element={<CeoPage />} />
                   <Route path="/owners" element={<OwnersPage />} />

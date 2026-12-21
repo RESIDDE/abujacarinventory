@@ -13,6 +13,9 @@ import { BrandStrip } from '@/components/brands/brand-strip'
 import { CeoVehicleCard } from '@/components/ceo/ceo-vehicle-card'
 import { withCeoToken, setCeoToken, clearCeoToken } from '@/lib/ceo-session'
 import { customsDutyLabel } from '@/lib/format'
+import SoldPage from '@/pages/sold'
+import { vehicleKeys } from '@/hooks/use-vehicles'
+import { soldInPeriod } from '@/lib/sold-period'
 import { brandFromSlug, groupByBrand, monogramOf, vehicleBrand } from '@/lib/brands'
 import { buildBrandRecord, daysBetween, modelKeyOf } from '@/lib/brand-record'
 import { BrandMark } from '@/components/common/brand-mark'
@@ -853,6 +856,48 @@ checks.push(
   ['CEO card lists what it arrived with', brandHtml.includes('Spare tyre ×1')],
   ['CEO card opens the full record', brandHtml.includes('Full record')],
   ['vehicle card shows the duty', html.includes('Duty not paid')],
+)
+
+// ----- Sold page -----
+
+const soldHtmlFor = (rows: VehicleWithOwner[], path = '/sold') => {
+  const client = new QueryClient()
+  client.setQueryData(vehicleKeys.all, rows)
+  return renderToString(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        <SoldPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  ).replace(/<!--\s*-->/g, '')
+}
+const soldHtml = soldHtmlFor([
+  vehicles[0],
+  like('s1', 'Honda', { model: 'Accord', status: 'sold', sold_date: '2026-09-01', sale_price: 1_000_000 }),
+  vehicles[1],
+])
+
+checks.push(
+  ['sold page lists sold cars', soldHtml.includes('Lexus RX 350') && soldHtml.includes('Honda Accord')],
+  ['sold page leaves out cars still in stock', !soldHtml.includes('Toyota Corolla')],
+  ['sold page puts the newest sale first', soldHtml.indexOf('Lexus RX 350') < soldHtml.indexOf('Honda Accord')],
+  ['sold page totals the sales', soldHtml.includes('₦8,250,000')],
+  ['sold page names the buyer', soldHtml.includes('Sold to Amaka Okonkwo')],
+  ['sold page offers no release', !soldHtml.includes('Release')],
+  ['sold page with no sales says so', soldHtmlFor([vehicles[0]]).includes('Nothing sold yet')],
+  ['sold page reads its period from the URL', soldHtmlFor(
+    [like('s2', 'Honda', { status: 'sold', sold_date: '2001-01-01' })], '/sold?period=this_month',
+  ).includes('No sales match that')],
+)
+
+units.push(
+  ['sold this month', soldInPeriod('2026-12-01', 'this_month', '2026-12-21'), true],
+  ['same month last year is not this month', soldInPeriod('2025-12-01', 'this_month', '2026-12-21'), false],
+  ['last month', soldInPeriod('2026-09-30', 'last_month', '2026-10-01'), true],
+  ['last month across new year', soldInPeriod('2026-12-31', 'last_month', '2027-01-05'), true],
+  ['this year', soldInPeriod('2025-12-31', 'this_year', '2026-01-01'), false],
+  ['an undated sale is in all time', soldInPeriod(null, 'all', '2026-12-21'), true],
+  ['and in no other period', soldInPeriod(null, 'this_year', '2026-12-21'), false],
 )
 
 // The unlock token rides on database requests only.

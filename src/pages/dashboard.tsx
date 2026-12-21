@@ -122,7 +122,7 @@ export default function DashboardPage() {
             vehicles={sold}
             emptyTitle="Nothing sold yet"
             emptyDescription="Record a sale from a vehicle card and it will appear here."
-            onSeeAll={() => navigate('/vehicles?status=sold')}
+            onSeeAll={() => navigate('/sold')}
             showSale
           />
         </TabsContent>

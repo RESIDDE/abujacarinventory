@@ -6,6 +6,7 @@ import {
   Plus,
   Search,
   Settings,
+  Tag,
   Upload,
   Users,
 } from 'lucide-react'
@@ -27,6 +28,7 @@ import { cn } from '@/lib/utils'
 const NAV_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/vehicles', label: 'Vehicles', icon: Car },
+  { to: '/sold', label: 'Sold', icon: Tag },
   { to: '/owners', label: 'Owners', icon: Users },
   { to: '/ceo', label: 'CEO', icon: Crown },
 ]
@@ -60,9 +62,11 @@ export function TopNav() {
             <NavLink
               key={to}
               to={to}
+              aria-label={label}
+              title={label}
               className={({ isActive }) =>
                 cn(
-                  'flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-medium transition-colors sm:px-4',
+                  'flex items-center gap-2 rounded-full px-2.5 py-2 text-sm font-medium transition-colors sm:px-4',
                   isActive
                     ? 'pill-nav-active text-foreground'
                     : 'text-muted-foreground hover:text-foreground',
@@ -70,7 +74,7 @@ export function TopNav() {
               }
             >
               <Icon className="size-4 shrink-0" />
-              <span className="hidden sm:inline">{label}</span>
+              <span className="hidden lg:inline">{label}</span>
             </NavLink>
           ))}
         </nav>

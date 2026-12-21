@@ -1,35 +1,24 @@
 import * as React from 'react'
 import { Car, Plus, Search, Upload, X } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { toast } from 'sonner'
 
 import { BrandLogo } from '@/components/brands/brand-logo'
 import { BrandStrip } from '@/components/brands/brand-strip'
 import { EmptyState } from '@/components/common/empty-state'
 import { ErrorState } from '@/components/common/error-state'
+import { DeleteVehicleDialog } from '@/components/vehicles/delete-vehicle-dialog'
 import { HistoryDialog } from '@/components/vehicles/history-dialog'
 import { MovementDialog } from '@/components/vehicles/movement-dialog'
 import { VehicleCard } from '@/components/vehicles/vehicle-card'
 import { VehicleFormDialog } from '@/components/vehicles/vehicle-form-dialog'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePhotoUrls } from '@/hooks/use-photo-urls'
-import { useDeleteVehicle, useVehicles } from '@/hooks/use-vehicles'
+import { useVehicles } from '@/hooks/use-vehicles'
 import { brandFromSlug, groupByBrand, vehicleBrand } from '@/lib/brands'
-import { describeDbError } from '@/lib/errors'
-import { vehicleTitle } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { searchHaystack } from '@/lib/vehicle-search'
 import type { VehicleEventType, VehicleStatus, VehicleWithOwner } from '@/types/database'
 
 const FILTERS: { label: string; value: VehicleStatus | 'all' }[] = [
@@ -39,28 +28,9 @@ const FILTERS: { label: string; value: VehicleStatus | 'all' }[] = [
   { label: 'Sold', value: 'sold' },
 ]
 
-function searchHaystack(vehicle: VehicleWithOwner) {
-  return [
-    vehicle.make,
-    vehicle.model,
-    vehicle.body_type,
-    vehicle.vin,
-    vehicle.color,
-    vehicle.plate_number,
-    vehicle.year,
-    vehicle.owner?.full_name,
-    vehicle.owner?.phone_primary,
-    vehicle.owner?.phone_secondary,
-  ]
-    .filter(Boolean)
-    .join(' ')
-    .toLowerCase()
-}
-
 export default function VehiclesPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { data: vehicles = [], isLoading, isError, error, refetch } = useVehicles()
-  const deleteVehicle = useDeleteVehicle()
 
   const [query, setQuery] = React.useState('')
   const [editing, setEditing] = React.useState<VehicleWithOwner | null>(null)
@@ -152,18 +122,6 @@ export default function VehiclesPage() {
   )
   const { data: photoUrls = {} } = usePhotoUrls(firstPhotos)
 
-  const confirmDelete = async () => {
-    if (!pendingDelete) return
-    try {
-      await deleteVehicle.mutateAsync(pendingDelete.id)
-      toast.success('Vehicle deleted')
-    } catch (err) {
-      toast.error(describeDbError(err))
-    } finally {
-      setPendingDelete(null)
-    }
-  }
-
   return (
     <div className="page-enter space-y-6">
       <header className="glass-hero rounded-[2rem] p-6 sm:p-8">
@@ -205,7 +163,7 @@ export default function VehiclesPage() {
             <Input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search make, model, VIN, plate, colour, owner…"
+              placeholder="Search make, model, VIN, plate, colour, owner, buyer…"
               className="pl-11 pr-11"
               aria-label="Search vehicles"
             />
@@ -373,34 +331,7 @@ export default function VehiclesPage() {
         vehicle={history}
       />
 
-      <AlertDialog
-        open={pendingDelete !== null}
-        onOpenChange={(open) => {
-          if (!open) setPendingDelete(null)
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete this vehicle?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {pendingDelete ? vehicleTitle(pendingDelete) : ''} and its whole movement
-              history will be removed permanently. The owner stays on record.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteVehicle.isPending}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={deleteVehicle.isPending}
-              onClick={(event) => {
-                event.preventDefault()
-                void confirmDelete()
-              }}
-            >
-              Delete vehicle
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <DeleteVehicleDialog vehicle={pendingDelete} onClose={() => setPendingDelete(null)} />
     </div>
   )
 }

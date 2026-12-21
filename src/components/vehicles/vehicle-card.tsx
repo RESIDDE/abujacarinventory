@@ -32,8 +32,9 @@ interface VehicleCardProps {
   vehicle: VehicleWithOwner
   /** Signed URL for the first picture, resolved once for the whole grid. */
   photoUrl?: string
-  onMove: (vehicle: VehicleWithOwner) => void
-  onSell: (vehicle: VehicleWithOwner) => void
+  /** Not needed where every card is sold: a sold card offers neither. */
+  onMove?: (vehicle: VehicleWithOwner) => void
+  onSell?: (vehicle: VehicleWithOwner) => void
   onHistory: (vehicle: VehicleWithOwner) => void
   onEdit: (vehicle: VehicleWithOwner) => void
   onDelete: (vehicle: VehicleWithOwner) => void
@@ -227,7 +228,7 @@ export function VehicleCard({
             variant={inStock ? 'default' : 'outline'}
             size="sm"
             className="flex-1"
-            onClick={stop(() => onMove(vehicle))}
+            onClick={stop(() => onMove?.(vehicle))}
           >
             {inStock ? (
               <>
@@ -244,7 +245,7 @@ export function VehicleCard({
             variant="outline"
             size="sm"
             className="flex-1"
-            onClick={stop(() => onSell(vehicle))}
+            onClick={stop(() => onSell?.(vehicle))}
           >
             <Tag /> Sold
           </Button>

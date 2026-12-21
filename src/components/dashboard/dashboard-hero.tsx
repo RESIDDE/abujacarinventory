@@ -44,7 +44,7 @@ export function DashboardHero({
       label: 'Sold',
       value: soldCount,
       swatch: 'bg-[hsl(28_70%_55%)]',
-      to: '/vehicles?status=sold',
+      to: '/sold',
     },
     {
       label: 'Owners',
