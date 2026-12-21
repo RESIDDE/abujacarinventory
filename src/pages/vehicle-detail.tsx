@@ -108,7 +108,7 @@ export default function VehicleDetailPage() {
 
   return (
     <div className="page-enter space-y-5">
-      <BackLink ceo={vehicle.ceo_only} />
+      <BackLink to={vehicle.ceo_only ? 'ceo' : vehicle.status === 'sold' ? 'sold' : 'vehicles'} />
 
       {/* Hero */}
       <header className="glass-hero rounded-[2rem] p-6 sm:p-8">
@@ -393,14 +393,22 @@ export default function VehicleDetailPage() {
   )
 }
 
-function BackLink({ ceo = false }: { ceo?: boolean }) {
+const BACK_LINKS = {
+  vehicles: { href: '/vehicles', label: 'All vehicles' },
+  sold: { href: '/sold', label: 'All sold vehicles' },
+  ceo: { href: '/ceo', label: 'CEO page' },
+}
+
+/** Back to the page this vehicle is listed on. */
+function BackLink({ to = 'vehicles' }: { to?: keyof typeof BACK_LINKS }) {
+  const { href, label } = BACK_LINKS[to]
   return (
     <Link
-      to={ceo ? '/ceo' : '/vehicles'}
+      to={href}
       className="inline-flex items-center gap-2 rounded-full border border-white/40 bg-white/30 px-4 py-2 text-sm font-medium transition-colors hover:bg-white/50"
     >
       <ArrowLeft className="size-4" />
-      {ceo ? 'CEO page' : 'All vehicles'}
+      {label}
     </Link>
   )
 }
